@@ -20,7 +20,10 @@ const TodoItem = ({ todo, toggleCompleted, deleteTodo }: TodoItemProps) => {
       <input
         type="checkbox"
         style={styles.checkbox}
-        onChange={() => toggleCompleted(todo.id)} // Jalankan function toggleCompleted ketika checkbox di-klik
+        onChange={() => {
+          console.log("Checkbox clicked for todo id:", todo.id);
+          toggleCompleted(todo.id);
+        }} // Jalankan function toggleCompleted ketika checkbox di-klik
         checked={todo.completed} // Menghubungkan nilai `completed` pada checkbox
       />
       <p style={getTodoTitleStyle()}>{todo.title}</p>
@@ -38,8 +41,10 @@ const styles: { [key: string]: CSSProperties } = {
     padding: '0 20px',
   },
   checkbox: {
-    height: '18px',
-    width: '18px',
+    width: '20px',
+    height: '20px',
+    marginRight: '10px',
+    cursor: 'pointer',
   },
   button: {
     backgroundColor: '#BB0000',

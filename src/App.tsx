@@ -23,8 +23,10 @@ function App() {
 
   const getTodos = async () => {
     try {
+      console.log("Fetching todos from backend...")
       const req = await fetch("http://localhost:5000/api/todos")
       const res: Todo[] = await req.json()
+      console.log("Received todos:", res)
       if (req.ok) {
         setTodos(res)
       }
@@ -56,18 +58,21 @@ function App() {
 
   const toggleCompleted = async (todoId: number) => {
     try {
+      console.log("Toggling todo with id:", todoId)
       const isCompleted = todos.find((item) => item.id === todoId)?.completed
+      console.log("Current completed status:", isCompleted)
       const body = { 
         completed: !isCompleted 
       }
 
       const req = await fetch(`http://localhost:5000/api/todos/${todoId}`, {
-        method: 'PATCH',
+        method: 'PUT',
         body: JSON.stringify(body),
         headers: {
           'Content-Type': 'application/json'
         },
       })
+      console.log("PATCH request status:", req.status)
       if (req.ok) {
         getTodos()
       }
