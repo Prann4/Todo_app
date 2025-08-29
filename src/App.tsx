@@ -1,46 +1,46 @@
-import { useState, createContext, useEffect } from "react"
-import type { CSSProperties } from "react"
+import { useState, useEffect } from "react"
 import Todos from "./components/Todos"
 import type { Todo } from "./type"
 import TodoForm from "./components/TodoForm"
+import { TodoContext } from "./context/TodoContext"
 
-interface TodoContextType {
-  deleteTodo: (todoId: number) => void;
-  toggleCompleted: (todoId: number) => void;
-}
-
-export const TodoContext = createContext<TodoContextType>({
-  deleteTodo: () => {},
-  toggleCompleted: () => {},
-})
+type FilterType = 'all' | 'active' | 'completed'
 
 function App() {
   const [todos, setTodos] = useState<Todo[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<FilterType>('all')
 
   useEffect(() => {
     getTodos()
   }, [])
 
   const getTodos = async () => {
+    setLoading(true)
+    setError(null)
     try {
-      console.log("Fetching todos from backend...")
       const req = await fetch("http://localhost:5000/api/todos")
       const res: Todo[] = await req.json()
-      console.log("Received todos:", res)
       if (req.ok) {
         setTodos(res)
+      } else {
+        setError('Failed to fetch todos')
       }
-    } catch (error) {
-      console.log(error)
+    } catch {
+      setError('Failed to fetch todos')
+    } finally {
+      setLoading(false)
     }
   }
 
   const addTodo = async (todoTitle: string) => {
+    setLoading(true)
+    setError(null)
     try {
       const body = { 
         title: todoTitle
       }
-
       const req = await fetch("http://localhost:5000/api/todos", {
         method: 'POST',
         body: JSON.stringify(body),
@@ -50,21 +50,24 @@ function App() {
       })
       if (req.ok) {
         getTodos()
+      } else {
+        setError('Failed to add todo')
       }
-    } catch (error) {
-      console.log(error)
+    } catch {
+      setError('Failed to add todo')
+    } finally {
+      setLoading(false)
     }
   }
 
   const toggleCompleted = async (todoId: number) => {
+    setLoading(true)
+    setError(null)
     try {
-      console.log("Toggling todo with id:", todoId)
       const isCompleted = todos.find((item) => item.id === todoId)?.completed
-      console.log("Current completed status:", isCompleted)
       const body = { 
         completed: !isCompleted 
       }
-
       const req = await fetch(`http://localhost:5000/api/todos/${todoId}`, {
         method: 'PUT',
         body: JSON.stringify(body),
@@ -72,52 +75,112 @@ function App() {
           'Content-Type': 'application/json'
         },
       })
-      console.log("PATCH request status:", req.status)
       if (req.ok) {
         getTodos()
+      } else {
+        setError('Failed to update todo')
       }
-    } catch (error) {
-      console.log(error)
+    } catch {
+      setError('Failed to update todo')
+    } finally {
+      setLoading(false)
     }
   }
 
   const deleteTodo = async (todoId: number) => {
+    setLoading(true)
+    setError(null)
     try {
       const req = await fetch(`http://localhost:5000/api/todos/${todoId}`, {
         method: 'DELETE',
       })
       if (req.ok) {
         getTodos()
+      } else {
+        setError('Failed to delete todo')
       }
-    } catch (error) {
-      console.log(error)
+    } catch {
+      setError('Failed to delete todo')
+    } finally {
+      setLoading(false)
     }
   }
 
-    return (
-      <TodoContext.Provider value={{ deleteTodo, toggleCompleted }}>
-        <div style={styles.container}>
-          <h1 style={styles.header}>My Todo List</h1>
-          {/* Teruskan function addTodo sebagai props */}
-          <TodoForm addTodo={addTodo} />
+  const clearCompleted = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const completedTodos = todos.filter(todo => todo.completed)
+      await Promise.all(completedTodos.map(todo => 
+        fetch(`http://localhost:5000/api/todos/${todo.id}`, { method: 'DELETE' })
+      ))
+      getTodos()
+    } catch {
+      setError('Failed to clear completed todos')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const filteredTodos = todos.filter(todo => {
+    if (filter === 'active') return !todo.completed
+    if (filter === 'completed') return todo.completed
+    return true
+  })
+
+  return (
+    <TodoContext.Provider value={{ deleteTodo, toggleCompleted }}>
+      <div className="app-container">
+        <header className="app-header">
+          <h1 className="app-title">My Todo List</h1>
+          <p className="app-subtitle">Manage your tasks efficiently</p>
+        </header>
+        {error && <div className="error-message">{error}</div>}
+        <TodoForm addTodo={addTodo} loading={loading} />
+        <div className="todo-stats">
+          <div className="stat-item">
+            <span className="stat-number">{todos.length}</span>
+            <span className="stat-label">Total</span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-number">{todos.filter(t => !t.completed).length}</span>
+            <span className="stat-label">Active</span>
+          </div>
+          <div className="stat-item">
+            <span className="stat-number">{todos.filter(t => t.completed).length}</span>
+            <span className="stat-label">Completed</span>
+          </div>
+        </div>
+        <div className="todo-filters">
+          <button className={`filter-button ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>All</button>
+          <button className={`filter-button ${filter === 'active' ? 'active' : ''}`} onClick={() => setFilter('active')}>Active</button>
+          <button className={`filter-button ${filter === 'completed' ? 'active' : ''}`} onClick={() => setFilter('completed')}>Completed</button>
+        </div>
+        {loading ? (
+          <div className="loading">
+            <div className="loading-spinner"></div>
+            Loading...
+          </div>
+        ) : filteredTodos.length > 0 ? (
           <Todos
-            todos={todos}
+            todos={filteredTodos}
             toggleCompleted={toggleCompleted}
             deleteTodo={deleteTodo}
           />
+        ) : (
+          <div className="empty-state">
+            <div className="empty-icon" aria-hidden="true">📝</div>
+            <div className="empty-text">No todos found</div>
+          </div>
+        )}
+        <div className="clear-completed">
+          <button className="clear-button" onClick={clearCompleted} disabled={todos.filter(t => t.completed).length === 0}>
+            Clear Completed
+          </button>
         </div>
-      </TodoContext.Provider>
-    )
-  }
-
-const styles: { [key: string]: CSSProperties } = {
-  container: {
-    textAlign: 'center',
-    padding: '12px'
-  },
-  header: {
-    fontSize: '36px'
-  }
+      </div>
+    </TodoContext.Provider>
+  )
 }
 
 export default App
